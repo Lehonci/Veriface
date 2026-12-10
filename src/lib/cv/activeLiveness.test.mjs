@@ -7,14 +7,15 @@ import {
   getChallengeFailureDetail,
   updateActiveChallengeTracker,
 } from './activeLiveness.ts';
+import { checkVirtualCamera } from './virtualCamera.ts';
 
-function makeLandmarks({ noseX = 0.5, earOpen = true } = {}) {
+function makeLandmarks({ noseX = 0.5, earOpen = true, customGap = null } = {}) {
   const pts = Array.from({ length: 468 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
   pts[1] = { x: noseX, y: 0.55, z: -0.05 };
   pts[234] = { x: 0.3, y: 0.5, z: 0.02 };
   pts[454] = { x: 0.7, y: 0.5, z: 0.02 };
 
-  const vGap = earOpen ? 0.032 : 0.004;
+  const vGap = customGap !== null ? customGap : earOpen ? 0.032 : 0.004;
   // Left eye [33, 160, 158, 133, 153, 144]
   pts[33] = { x: 0.36, y: 0.42, z: 0 };
   pts[133] = { x: 0.44, y: 0.42, z: 0 };
@@ -75,4 +76,58 @@ test('activeLiveness EAR, head yaw, and challenge state machine', () => {
   assert.equal(finalStep.step, 'RETURN_CENTER');
 
   assert.match(getChallengeFailureDetail(createActiveChallengeTracker()), /kedipan mata, tengok kanan, tengok kiri/);
+});
+
+test('activeLiveness calibrates narrower eyes and handles slight angle', () => {
+  const narrowOpen = makeLandmarks({ noseX: 0.5, customGap: 0.014 }); // EAR ~ 0.175
+  const narrowClosed = makeLandmarks({ noseX: 0.5, customGap: 0.004 }); // EAR ~ 0.05
+  const tracker = createActiveChallengeTracker();
+
+  for (let i = 0; i < 6; i++) {
+    updateActiveChallengeTracker(tracker, narrowOpen, false);
+  }
+  updateActiveChallengeTracker(tracker, narrowOpen, true);
+  assert.equal(tracker.step, 'BLINK');
+
+  updateActiveChallengeTracker(tracker, narrowClosed, true);
+  const afterBlink = updateActiveChallengeTracker(tracker, narrowOpen, true);
+  assert.equal(afterBlink.blinkDetected, true);
+  assert.equal(afterBlink.step, 'TURN_RIGHT');
+});
+
+test('checkVirtualCamera ignores unused OBS when active track is physical camera', async () => {
+  const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaDevices: {
+        enumerateDevices: async () => [
+          { kind: 'videoinput', deviceId: 'cam-phys', label: 'Integrated Webcam (04f2:b72b)' },
+          { kind: 'videoinput', deviceId: 'cam-obs', label: 'OBS Virtual Camera' },
+        ],
+      },
+    },
+  });
+
+  try {
+    const physicalTrack = {
+      label: 'Integrated Webcam (04f2:b72b)',
+      getSettings: () => ({ deviceId: 'cam-phys', frameRate: 30 }),
+    };
+    const physRes = await checkVirtualCamera(physicalTrack);
+    assert.equal(physRes.isVirtual, false);
+
+    const obsTrack = {
+      label: 'OBS Virtual Camera',
+      getSettings: () => ({ deviceId: 'cam-obs', frameRate: 30 }),
+    };
+    const obsRes = await checkVirtualCamera(obsTrack);
+    assert.equal(obsRes.isVirtual, true);
+  } finally {
+    if (originalDescriptor) {
+      Object.defineProperty(globalThis, 'navigator', originalDescriptor);
+    } else {
+      delete globalThis.navigator;
+    }
+  }
 });

@@ -19,8 +19,8 @@ export interface ActiveLivenessStatus {
 const LEFT_EYE = [33, 160, 158, 133, 153, 144] as const;
 const RIGHT_EYE = [362, 385, 387, 263, 373, 380] as const;
 
-export const HEAD_YAW_TURN_THRESHOLD = 0.26;
-export const HEAD_YAW_CENTER_THRESHOLD = 0.20;
+export const HEAD_YAW_TURN_THRESHOLD = 0.22;
+export const HEAD_YAW_CENTER_THRESHOLD = 0.21;
 const CONSECUTIVE_TURN_FRAMES = 2;
 
 function dist2D(a: LandmarkPoint, b: LandmarkPoint): number {
@@ -105,23 +105,23 @@ export function updateActiveChallengeTracker(
   if (
     tracker.step === 'FRONTAL_CALIBRATION' &&
     Math.abs(yaw) <= HEAD_YAW_CENTER_THRESHOLD &&
-    ear > 0.19
+    ear > 0.14
   ) {
-    tracker.openEarBaseline = tracker.openEarBaseline * 0.85 + ear * 0.15;
+    tracker.openEarBaseline = tracker.openEarBaseline * 0.7 + ear * 0.3;
   }
+
+  const closeThresh = Math.min(0.225, Math.max(0.135, tracker.openEarBaseline * 0.78));
+  const reopenThresh = Math.min(0.245, Math.max(0.16, tracker.openEarBaseline * 0.86));
 
   if (tracker.step === 'FRONTAL_CALIBRATION') {
     if (calibrationReady && Math.abs(yaw) <= HEAD_YAW_CENTER_THRESHOLD) {
       tracker.step = 'BLINK';
-      tracker.sawOpenEyeInBlinkStep = ear > 0.19;
+      tracker.sawOpenEyeInBlinkStep = ear >= reopenThresh || ear > 0.14;
       tracker.sawClosedEyeInBlinkStep = false;
     }
   } else if (tracker.step === 'BLINK') {
-    const closeThresh = Math.min(0.23, Math.max(0.155, tracker.openEarBaseline * 0.74));
-    const reopenThresh = Math.min(0.255, Math.max(0.185, tracker.openEarBaseline * 0.84));
-
-    // Hindari salah deteksi kedip saat kepala menoleh miring
-    if (Math.abs(yaw) <= 0.24) {
+    // Hindari salah deteksi kedip saat kepala menoleh miring jauh
+    if (Math.abs(yaw) <= 0.26) {
       if (!tracker.sawOpenEyeInBlinkStep && ear >= reopenThresh) {
         tracker.sawOpenEyeInBlinkStep = true;
       } else if (tracker.sawOpenEyeInBlinkStep && !tracker.sawClosedEyeInBlinkStep && ear <= closeThresh) {

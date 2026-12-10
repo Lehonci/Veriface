@@ -10,9 +10,11 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
+  Camera,
 } from 'lucide-react';
 import { MIN_Z_VARIANCE_THRESHOLD } from '@/lib/cv/depthVariance';
 import { ActiveLivenessStatus } from '@/lib/cv/activeLiveness';
+import { CameraDeviceOption } from '@/hooks/useCamera';
 
 interface CameraViewProps {
   videoRef: React.RefObject<HTMLVideoElement>;
@@ -35,6 +37,9 @@ interface CameraViewProps {
   onStartCamera?: () => void;
   onStartScan?: () => void;
   canStartScan?: boolean;
+  cameraDevices?: CameraDeviceOption[];
+  selectedCameraId?: string | null;
+  onSelectCamera?: (deviceId: string) => void;
 }
 
 export const CameraView: React.FC<CameraViewProps> = ({
@@ -58,6 +63,9 @@ export const CameraView: React.FC<CameraViewProps> = ({
   onStartCamera,
   onStartScan,
   canStartScan = true,
+  cameraDevices = [],
+  selectedCameraId = null,
+  onSelectCamera,
 }) => {
   const challengeLabel = !activeChallenge
     ? `Memindai (${scanProgress}%)...`
@@ -73,11 +81,38 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
   return (
     <div className="flex flex-col h-full justify-between">
-      {/* Right Column Header */}
-      <div className="mb-4">
+      {/* Right Column Header & Camera Selector */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xl sm:text-2xl font-bold text-[#2B0E17] tracking-tight">
           Pratinjau verifikasi
         </h3>
+
+        {cameraDevices.length > 0 && onSelectCamera && (
+          <div className="flex items-center gap-1.5 max-w-full sm:max-w-[260px]">
+            <Camera className="w-3.5 h-3.5 text-[#7B2E46] shrink-0" aria-hidden="true" />
+            <label htmlFor="camera-device-select" className="sr-only">
+              Pilih perangkat kamera
+            </label>
+            <select
+              id="camera-device-select"
+              value={selectedCameraId || ''}
+              disabled={isScanning || isLoadingCamera}
+              onChange={(e) => onSelectCamera(e.target.value)}
+              className="w-full min-w-0 truncate rounded-xl border border-[#7B2E46]/25 bg-[#F7EFE8] px-2.5 py-1.5 text-xs font-medium text-[#2B0E17] transition-colors hover:border-[#7B2E46]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B2E46] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {!selectedCameraId && (
+                <option value="" disabled>
+                  Pilih kamera fisik...
+                </option>
+              )}
+              {cameraDevices.map((dev) => (
+                <option key={dev.deviceId} value={dev.deviceId} disabled={dev.isVirtual}>
+                  {dev.isVirtual ? `${dev.label} (Virtual - Diblokir)` : dev.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Main Viewport Container */}

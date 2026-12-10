@@ -114,6 +114,35 @@ export async function checkVirtualCamera(
       label: d.label || 'Default Camera',
     }));
 
+    // Jika track kamera aktif tersedia, hanya validasi perangkat yang benar-benar dipakai
+    // (jangan blokir hanya karena driver virtual seperti OBS/DroidCam terinstal di sistem).
+    if (activeTrack) {
+      const activeDeviceId = activeTrack.getSettings?.().deviceId;
+      const activeDevice = videoDevices.find(
+        (d) =>
+          (activeDeviceId && d.deviceId === activeDeviceId) ||
+          (activeTrack.label && d.label === activeTrack.label)
+      );
+
+      if (activeDevice?.label) {
+        const labelCheck = isVirtualCameraLabel(activeDevice.label);
+        if (labelCheck.isVirtual) {
+          return {
+            isVirtual: true,
+            deviceName: activeDevice.label,
+            matchedPattern: labelCheck.matchedPattern,
+            detectionSource: 'label',
+            devicesFound,
+          };
+        }
+      }
+
+      return {
+        isVirtual: false,
+        devicesFound,
+      };
+    }
+
     for (const dev of videoDevices) {
       const label = dev.label;
       if (!label) continue;

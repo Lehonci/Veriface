@@ -26,6 +26,7 @@ import {
 import {
   evaluateVideoFrame,
   getActiveThresholdValue,
+  refreshVerifaceRuntimeConfig,
   VerifaceResult,
   VerifaceStatus,
 } from '@/lib/verifaceEngine';
@@ -496,7 +497,8 @@ export function useFaceLandmarker({
             challengeStatus.blinkDetected &&
             challengeStatus.turnRightDetected &&
             challengeStatus.turnLeftDetected &&
-            isFrontal;
+            isFrontal &&
+            onnxSamplesRef.current.length >= 3;
           const timedOut = elapsed >= ACTIVE_CHALLENGE_TIMEOUT_MS;
 
           setScanProgress(
@@ -554,7 +556,10 @@ export function useFaceLandmarker({
     luminanceSamplesRef.current = [];
     onnxSamplesRef.current = [];
     onnxInFlightPromiseRef.current = null;
-    lastOnnxSampleTimeRef.current = 0;
+    const startMs = performance.now();
+    // Beri jeda 450 ms agar frame pertama tidak mengambil blur sesaat setelah klik tombol
+    lastOnnxSampleTimeRef.current = startMs;
+    void refreshVerifaceRuntimeConfig();
     const tracker = createActiveChallengeTracker();
     challengeTrackerRef.current = tracker;
     setActiveChallenge({
@@ -565,7 +570,7 @@ export function useFaceLandmarker({
       ear: 0.28,
       yaw: 0,
     });
-    scanStartTimeRef.current = performance.now();
+    scanStartTimeRef.current = startMs;
     isScanningRef.current = true;
     setIsScanning(true);
     setScanProgress(0);

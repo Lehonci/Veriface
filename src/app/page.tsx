@@ -54,6 +54,9 @@ export default function GatewayPage() {
     isLoading: isLoadingCamera,
     error: cameraError,
     startCamera,
+    selectCamera,
+    devices,
+    selectedDeviceId,
     activeDeviceLabel,
   } = useCamera();
 
@@ -277,9 +280,15 @@ export default function GatewayPage() {
           }),
         });
         const failData = await failRes.json().catch(() => ({}));
+        const isActiveIncomplete =
+          !result.activeLiveness?.blinkDetected ||
+          !result.activeLiveness?.turnRightDetected ||
+          !result.activeLiveness?.turnLeftDetected;
 
         setFailureInfo({
-          title: 'Verifikasi Gagal: Terdeteksi Objek 2D / Spoofing',
+          title: isActiveIncomplete
+            ? 'Verifikasi Belum Selesai: Uji Gerak Aktif'
+            : 'Verifikasi Gagal: Terdeteksi Objek 2D / Spoofing',
           reason: failReason,
           verificationId: failData.verificationId,
           statusToken: failData.statusToken,
@@ -398,6 +407,13 @@ export default function GatewayPage() {
     resetScan();
   };
 
+  const handleSelectCamera = async (deviceId: string) => {
+    setFailureInfo(null);
+    setVirtualCamBlocked(false);
+    resetScan();
+    await selectCamera(deviceId);
+  };
+
   const handleRequestAppeal = async () => {
     if (!failureInfo?.verificationId) return;
     setIsRequestingAppeal(true);
@@ -511,6 +527,9 @@ export default function GatewayPage() {
                   errorMessage={cameraError || modelError}
                   onStartCamera={startCamera}
                   canStartScan={isFormValid}
+                  cameraDevices={devices}
+                  selectedCameraId={selectedDeviceId}
+                  onSelectCamera={handleSelectCamera}
                 />
               </div>
             </div>
